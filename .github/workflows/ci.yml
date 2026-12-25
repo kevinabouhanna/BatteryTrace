@@ -1,9 +1,7 @@
 name: CI
 
+# By hand only: pull requests are checked on the maintainer's Mac (`make ci`).
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
 
 concurrency:

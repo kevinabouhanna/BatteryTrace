@@ -1,46 +1,32 @@
 # Releasing
 
+Releases are built, signed and published from the maintainer's Mac, where the
+Developer ID certificate and the notary sign-in are. Neither is on GitHub.
+
 ## Cutting a release
 
-Every release is a tag on `main`, after a pull request is merged:
+1. In a pull request, add `ReleaseNotes/<version>.md` with a **What's new in
+   X.Y.Z** heading. The app's **Check for Updates…** shows that section, so
+   keep it short.
+2. Once it's merged, from an up-to-date `main`:
 
-```sh
-git checkout main && git pull
-git tag v0.7.0 && git push origin v0.7.0
-```
+   ```sh
+   Scripts/release.sh build 0.9.3
+   Scripts/release.sh publish 0.9.3
+   ```
 
-The **Release** workflow (`.github/workflows/release.yml`) then:
+**build** runs the tests, builds the universal app with that version, signs and
+notarizes it, packages `build/BatteryTrace.dmg`, and signs and notarizes that
+too. Nothing is public yet, so this is the moment to try the disk image.
 
-1. runs the tests;
-2. builds the universal app with the tag's version (`make universal`);
-3. signs and notarizes it, **if the signing secrets exist** (below);
-4. packages `BatteryTrace.dmg` (`Scripts/make-dmg.sh`), and signs and
-   notarizes that too;
-5. checks the bundle's version matches the tag;
-6. publishes the release with install notes, which explain **Open Anyway**
-   only when the build isn't signed.
+**publish** puts that same disk image on GitHub as `v<version>` and makes the
+tag. It refuses an image built from any commit but the newest `main`.
 
-Add a "What's new in X.Y.Z" section at the top of the notes afterwards. The
-app's **Check for Updates…** shows that section, up to the next heading, so
-keep it first and keep it short.
+Then change the version on the website (`index.html` on `gh-pages`).
 
 ## Signing and notarization
 
-Without a Developer ID, releases are ad-hoc signed and macOS asks for **Open
-Anyway** on each new version. With one, add five repository secrets
-(**Settings › Secrets and variables › Actions**). The workflow signs whenever
-all five exist, and skips signing if any is missing.
-
-| Secret | What it is |
-|---|---|
-| `DEVELOPER_ID_P12` | Your "Developer ID Application" certificate and its private key, exported from Keychain Access as a `.p12`, then base64-encoded: `base64 -i DeveloperID.p12 \| pbcopy` |
-| `DEVELOPER_ID_P12_PASSWORD` | The password you gave the `.p12` when exporting it |
-| `APPLE_ID` | The Apple ID of your developer account |
-| `APPLE_TEAM_ID` | Your team ID, from developer.apple.com › Membership |
-| `APPLE_APP_PASSWORD` | An app-specific password for that Apple ID, from appleid.apple.com › Sign-In and Security. Not your account password. |
-
-The workflow imports the certificate into a temporary keychain, then runs
-`Scripts/sign-and-notarize.sh`:
+`Scripts/sign-and-notarize.sh` does both, in this order:
 
 - **The app:** every helper executable, then the app, with the hardened
   runtime and a secure timestamp. No entitlements: the Release build's
@@ -49,7 +35,11 @@ The workflow imports the certificate into a temporary keychain, then runs
 - **The disk image:** built from the stapled app, then signed, notarized and
   stapled itself.
 
-To try the signing on your own Mac without notarizing:
+It uses the keychain's Developer ID Application certificate (`SIGN_IDENTITY`
+picks another) and a saved `notarytool` sign-in (`NOTARY_PROFILE`), made once
+with `xcrun notarytool store-credentials`.
+
+To try the signing without notarizing:
 
 ```sh
 make universal
@@ -57,5 +47,8 @@ SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" NOTARIZE=0 \
   Scripts/sign-and-notarize.sh app "build/DerivedDataUniversal/Build/Products/Release/Battery Trace.app"
 ```
 
-Once releases are signed, update the README's Install section: the
-**Open Anyway** steps no longer apply.
+## Checks
+
+`make ci` runs what a pull request has to pass: the tests, both builds, and
+the smoke test, which opens the app in a throwaway VM where `mac-vm` is
+installed.

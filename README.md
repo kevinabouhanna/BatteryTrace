@@ -37,15 +37,11 @@ For macOS 14 or later, on Apple silicon or Intel.
 
 1. [**Download BatteryTrace.dmg**](https://github.com/kevinabouhanna/BatteryTrace/releases/latest/download/BatteryTrace.dmg),
    open it, and drag Battery Trace into **Applications**.
-2. Open Battery Trace. macOS says it can't check it for malicious software.
-   Close that message.
-3. Open **System Settings › Privacy & Security**, scroll down to **Security**,
-   click **Open Anyway** next to Battery Trace, and confirm with your password.
+2. Open Battery Trace. The first time, macOS says it was downloaded from the
+   internet and asks whether to open it: click **Open**.
 
-> [!NOTE]
-> **Why the extra step?** Battery Trace isn't signed with a paid Apple
-> Developer ID yet, so macOS can't confirm who made it. The code is all here to
-> read, or to build yourself (below).
+It's signed with an Apple Developer ID and notarized by Apple. The code is all
+here to read, or to build yourself (below).
 
 Look for the ⚡︎ reading in your menu bar. Click it for the popover; right-click
 it, or click it with two fingers, for Settings and Quit. To have it start at
@@ -61,8 +57,7 @@ newer version, and shows what's new. To have it look once a day, turn on
 Nothing installs by itself: **Download** opens the new disk image.
 
 Drag Battery Trace into Applications again, choosing **Replace**. Your settings
-and history are kept. macOS checks each new version afresh, so approve it with
-**Open Anyway** once more.
+and history are kept.
 
 ### Uninstall
 
@@ -98,8 +93,9 @@ defaults delete app.batterytrace.BatteryTrace
   **BatteryTraceKit-Package** scheme. From the command line that's
   `cd BatteryTraceKit && xcodebuild test -scheme BatteryTraceKit-Package -destination 'platform=macOS'`.
 
-The build is signed to run locally. To give it to someone else, set your team
-in Signing & Capabilities and notarize it. It runs outside the Mac App Store
+The build is signed to run locally. To give it to someone else, sign it with
+your own Developer ID and notarize it
+([docs/RELEASING.md](docs/RELEASING.md)). It runs outside the Mac App Store
 because it uses private interfaces (see below).
 
 ### `bttrace`: the sampling layer without the UI
@@ -192,12 +188,6 @@ on. That one request carries nothing about your Mac. History stays in the SQLite
 above; delete it to start over. **Export History…** (in the right-click menu and
 Settings › History) writes it as two CSV files: energy by app, and the Mac's
 totals and parts, minute by minute.
-
-## Recommended next features
-
-1. **A Developer ID.** The Release workflow already signs and notarizes when
-   the signing secrets are set ([docs/RELEASING.md](docs/RELEASING.md)); then
-   the "Open Anyway" step goes away.
 
 ## Project layout
 
