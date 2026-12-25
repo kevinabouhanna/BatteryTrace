@@ -50,7 +50,9 @@ ci: test app universal
 	test "$$(/usr/libexec/PlistBuddy -c 'Print :LSUIElement' "$(APP)/Contents/Info.plist")" = true
 	test "$$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIconName' "$(APP)/Contents/Info.plist")" = AppIcon
 	test -f "$(APP)/Contents/Resources/AppIcon.icns"
-	lipo "$(UNIVERSAL_APP)/Contents/MacOS/Battery Trace" -verify_arch arm64 x86_64
+	for arch in arm64 x86_64; do \
+		lipo -archs "$(UNIVERSAL_APP)/Contents/MacOS/Battery Trace" | grep -qw $$arch || { echo "missing $$arch"; exit 1; }; \
+	done
 	Scripts/smoke-test.sh "$(APP)"
 
 # Launches the built app and checks it stays up.

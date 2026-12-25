@@ -51,6 +51,9 @@ case "$STEP" in
       || { echo "error: $DMG isn't $VERSION built from this commit: build it again" >&2; exit 1; }
     git fetch -q origin main
     [ "$(git rev-parse origin/main)" = "$HEAD_SHA" ] || { echo "error: this commit isn't the newest main" >&2; exit 1; }
+    # gh ignores --target when the tag is already there, wherever it points.
+    tags=$(git ls-remote --tags origin "refs/tags/v$VERSION")
+    [ -z "$tags" ] || { echo "error: the tag v$VERSION already exists: use the next version" >&2; exit 1; }
     xcrun stapler validate -q "$DMG"
     body=$(mktemp)
     trap 'rm -f "$body"' EXIT
