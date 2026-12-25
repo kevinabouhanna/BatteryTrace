@@ -48,7 +48,8 @@ import Testing
 
     @Test func chargeAndHealthComeBackBeforeAndAfterAFlush() throws {
         let history = try HistoryStore(url: directory.appendingPathComponent("history.sqlite"))
-        let now = Date()
+        // Noon: in the first minutes after midnight the five would span two days, so two health readings.
+        let now = Calendar.current.startOfDay(for: Date()).addingTimeInterval(12 * 3600)
         for i in 0..<5 { history.record(report(at: now.addingTimeInterval(Double(i - 5) * 60), percent: 90 - Double(i), onAC: false, charging: false)) }
         let buffered = try history.chargeHistory(since: now.addingTimeInterval(-3600))
         let healthBuffered = try history.healthHistory()

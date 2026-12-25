@@ -3,12 +3,12 @@ BTTRACE := $(KIT)/.build/release/bttrace
 APP := build/DerivedData/Build/Products/Release/Battery Trace.app
 UNIVERSAL_APP := build/DerivedDataUniversal/Build/Products/Release/Battery Trace.app
 
-# The version comes from the release tag (see .github/workflows/release.yml),
-# the build number from the commit count.
+# The version comes from Scripts/release.sh, the build number from the commit
+# count.
 BUILD_NUMBER := $(shell git rev-list --count HEAD 2>/dev/null || echo 1)
 VERSION_SETTINGS := CURRENT_PROJECT_VERSION=$(BUILD_NUMBER) $(if $(MARKETING_VERSION),MARKETING_VERSION=$(MARKETING_VERSION),)
 
-.PHONY: app run install universal dmg cli test smoke validate validate-powermetrics totals cost measure icon clean
+.PHONY: app run install universal dmg cli test ci smoke validate validate-powermetrics totals cost measure icon clean
 
 # The menu bar app, Release, for this Mac, signed to run locally.
 app:
@@ -43,6 +43,17 @@ cli:
 
 test:
 	cd $(KIT) && swift test
+
+# Everything a pull request is checked for: `local-ci <pr>` runs this on the Mac.
+ci: test app universal
+	codesign --verify --verbose=1 "$(APP)"
+	test "$$(/usr/libexec/PlistBuddy -c 'Print :LSUIElement' "$(APP)/Contents/Info.plist")" = true
+	test "$$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIconName' "$(APP)/Contents/Info.plist")" = AppIcon
+	test -f "$(APP)/Contents/Resources/AppIcon.icns"
+	for arch in arm64 x86_64; do \
+		lipo -archs "$(UNIVERSAL_APP)/Contents/MacOS/Battery Trace" | grep -qw $$arch || { echo "missing $$arch"; exit 1; }; \
+	done
+	Scripts/smoke-test.sh "$(APP)"
 
 # Launches the built app and checks it stays up.
 smoke: app

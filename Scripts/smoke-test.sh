@@ -8,9 +8,30 @@
 # than crash.
 #
 #   Scripts/smoke-test.sh "path/to/Battery Trace.app" [seconds]
+#
+# It quits any running copy, so where `mac-vm` is installed it runs in a
+# throwaway macOS VM instead. SMOKE_WHERE=here runs it on this machine.
 set -euo pipefail
 APP=${1:?usage: smoke-test.sh path/to/Battery\ Trace.app [seconds]}
 SETTLE=${2:-10}
+WHERE=${SMOKE_WHERE:-}
+if [ -z "$WHERE" ]; then
+  if [ -z "${GITHUB_ACTIONS:-}" ] && command -v mac-vm >/dev/null; then WHERE=vm; else WHERE=here; fi
+fi
+if [ "$WHERE" = vm ]; then
+  share=$(mktemp -d "${TMPDIR:-/tmp}/bt-smoke.XXXXXX")
+  trap 'rm -rf "$share"' EXIT
+  cp "$0" "$share/smoke-test.sh"
+  ditto -c -k --keepParent "$APP" "$share/app.zip"
+  inside="/Volumes/My Shared Files/$(basename "$share")"
+  echo "==> Running the smoke test in a throwaway VM (mac-vm)"
+  MAC_VM_TIMEOUT=${MAC_VM_TIMEOUT:-600} mac-vm run --share "$share" -- bash -c "
+    set -e
+    d=\$(mktemp -d /tmp/bt-smoke.XXXXXX)
+    ditto -x -k '$inside/app.zip' \"\$d\"
+    SMOKE_WHERE=here bash '$inside/smoke-test.sh' \"\$d/Battery Trace.app\" $SETTLE"
+  exit
+fi
 PATTERN="Battery Trace.app/Contents/MacOS"
 LOG=$(mktemp)
 
